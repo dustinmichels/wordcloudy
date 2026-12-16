@@ -89,8 +89,8 @@ onUnmounted(() => {
             </div>
             <p>
               Candidate unigrams, bigrams, and trigrams are pooled into a single frequency ranking
-              sorted descending by occurrence count. The top terms (default 70, adjustable from 1 to
-              100 in Controls) are selected to populate the cloud, allowing recurring multi-word
+              sorted descending by occurrence count. The top terms (default 40, adjustable from 1 to
+              100 above the cloud) are selected to populate the cloud, allowing recurring multi-word
               phrases to compete directly with individual words.
             </p>
           </div>
@@ -102,7 +102,7 @@ onUnmounted(() => {
             </div>
             <p>
               Text is segmented by the shallowest heading level with multiple headings. Word sizes
-              scale logarithmically with frequency. Clicking any term highlights matching sentence
+              increase with frequency, with a minimum size for rare terms. Clicking any term highlights matching sentence
               fragments across sections for contextual reading.
             </p>
           </div>

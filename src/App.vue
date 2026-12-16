@@ -59,7 +59,7 @@ import {
   filterIgnoredWords,
   isWordIgnored,
 } from "./stopwords";
-import type { ParsedDocumentData, SpiralType, WordData, VizMode } from "./types";
+import type { ParsedDocumentData, WordData, VizMode } from "./types";
 import HomeView from "./components/HomeView.vue";
 import LoadRecentView from "./components/LoadRecentView.vue";
 import CreateCloudView from "./components/CreateCloudView.vue";
@@ -94,7 +94,7 @@ const actionGoogleDocId = computed(() => docData.value?.sourceGoogleDocId ?? sha
 const sampleData = ref<ParsedDocumentData | null>(initialDocData);
 const selectedSection = ref<string>("all");
 const selectedWord = ref<string | null>(null);
-const spiralType = ref<SpiralType>("archimedean");
+const rectangular = ref(false);
 const withRotation = ref<boolean>(false);
 const mergePlurals = ref<boolean>(
   typeof window !== "undefined" ? (extractPluralsFromUrl(window.location.href) ?? false) : false,
@@ -113,9 +113,9 @@ const barShowFrequency = ref<boolean>(
 const vizMode = ref<VizMode>(
   typeof window !== "undefined" ? (extractViewFromUrl(window.location.href) ?? "cloud") : "cloud",
 );
-const cloudMaxWords = ref<number>(70);
+const cloudMaxWords = ref<number>(40);
 const barMaxWords = ref<number>(10);
-const preferredCloudMaxWords = ref<number>(70);
+const preferredCloudMaxWords = ref(cloudMaxWords.value);
 const preferredBarMaxWords = ref<number>(10);
 
 const maxWords = computed<number>({
@@ -153,7 +153,6 @@ const markerPercent = computed<number>(() => {
   if (!hasDocLimit.value) return 100;
   return Math.max(0, Math.min(100, ((docMaxWords.value - 1) / 99) * 100));
 });
-
 
 const barTotalWords = computed<number>(() => {
   if (activeStats.value.totalWords > 0) return activeStats.value.totalWords;
@@ -1423,6 +1422,18 @@ onUnmounted(() => {
                     </span>
                   </button>
                 </div>
+                <label v-if="vizMode === 'cloud' && activeWords.length" class="cloud-count">
+                  Words
+                  <input
+                    type="range"
+                    min="1"
+                    :max="Math.min(docMaxWords, activeWordFrequencies.length)"
+                    :value="activeWords.length"
+                    :disabled="activeWordFrequencies.length <= 1"
+                    @input="handleSliderInput"
+                  />
+                  <strong>{{ activeWords.length }}</strong>
+                </label>
                 <div v-if="vizMode === 'bar'" class="stage-view-actions">
                   <div
                     class="barchart-metric-toggle"
@@ -1468,7 +1479,8 @@ onUnmounted(() => {
                 <WordCloud
                   v-else-if="vizMode === 'cloud'"
                   :words="activeWords"
-                  :spiral-type="spiralType"
+                  :rectangular="rectangular"
+                  :section="selectedSection"
                   :with-rotation="withRotation"
                   :layout-seed="layoutSeed"
                   :selected-word="selectedWord"
@@ -1596,10 +1608,10 @@ onUnmounted(() => {
               <div v-show="controlsExpanded" id="controls-body" class="controls-body">
                 <div v-if="vizMode === 'cloud'" class="controls-options-row">
                   <div class="control-field">
-                    <label for="spiral-select">Spiral type</label>
-                    <select id="spiral-select" v-model="spiralType">
-                      <option value="archimedean">archimedean</option>
-                      <option value="rectangular">rectangular</option>
+                    <label for="shape-select">Cloud shape</label>
+                    <select id="shape-select" v-model="rectangular">
+                      <option :value="false">Oval</option>
+                      <option :value="true">Rectangle</option>
                     </select>
                   </div>
                   <div class="control-field">
@@ -1683,10 +1695,10 @@ onUnmounted(() => {
                     </label>
                   </div>
                 </div>
-                <div class="control-field max-words-field">
+                <div v-if="vizMode === 'bar'" class="control-field max-words-field">
                   <div class="max-words-header">
                     <label for="max-words-slider" class="max-words-label">
-                      {{ vizMode === "bar" ? "Top words / phrases" : "Words / phrases" }}
+                      Top words / phrases
                     </label>
                     <div class="max-words-count-display">
                       <span class="max-words-badge">{{ maxWords }}</span>
@@ -1721,11 +1733,7 @@ onUnmounted(() => {
                       :aria-valuemin="1"
                       :aria-valuemax="docMaxWords"
                       :aria-valuenow="maxWords"
-                      :aria-label="
-                        vizMode === 'bar'
-                          ? 'Number of top words and phrases'
-                          : 'Max number of words and phrases'
-                      "
+                      aria-label="Number of top words and phrases"
                       @input="handleSliderInput"
                       @keydown="handleSliderKeydown"
                     />

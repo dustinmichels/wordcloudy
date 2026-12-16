@@ -1,10 +1,10 @@
 # WordCloudy
 
-Interactive word-cloud and phrase-frequency explorer built with Bun, Vue 3, Vite, and `d3-cloud`. Analyze public Google Docs or Sheets, or pasted text and Markdown. The bundled sample is _The Constitution of the United States_ (`samples/constituion/us-constitution.html`).
+Interactive word-cloud and phrase-frequency explorer built with Bun, Vue 3, and Vite. Analyze public Google Docs or Sheets, or pasted text and Markdown. The bundled sample is _The Constitution of the United States_ (`samples/constituion/us-constitution.html`).
 
 ## Features
 
-- **Interactive cloud**: Logarithmic font scaling, Archimedean or rectangular layout, optional rotation, and per-section filtering.
+- **Interactive cloud**: Use the Words slider above the cloud to show up to 100 of the most frequent words or phrases in the current section. Choose an oval or rectangular arrangement and optional vertical words in Controls.
 - **Context inspection**: Select a word, bigram, or trigram to see its frequency, document and cleaned-text percentages, and matching sentences with term highlighting.
 - **Google Docs and Sheets**: Accepts a public document or spreadsheet URL (or raw ID). Documents are parsed from HTML when available, with a text fallback; Sheets are read from CSV.
 - **Pasted text and Markdown**: Supports custom title, attribution, and date. Markdown headings become sections; deeper headings remain within their parent section.

@@ -19,9 +19,7 @@ import {
 } from "./src/stopwords";
 import { extractIgnoredFromUrl } from "./src/sections";
 import { getIgnoredWordsForDoc, saveIgnoredWordsForDoc } from "./src/storage";
-import { defineChart, barY, ruleY, createChartScene } from "@tanstack/charts";
-import { scaleBand } from "@tanstack/charts/scales/band";
-import { scaleLinear } from "@tanstack/charts/scales/linear";
+import { formatFrequency, niceTicks } from "./src/barChart";
 
 test("tokenize cleans markdown and extracts tokens", () => {
   const text = "**Housing** is expensive! Check [this](https://example.com) -- now.";
@@ -1878,10 +1876,6 @@ test("bar chart view defaults to top 10 words and can be adjusted with slider", 
   const defaultBarWords = data.all.slice(0, 10);
   expect(defaultBarWords.length).toBe(10);
 
-  // Default for word cloud view is 70 words
-  const defaultCloudWords = data.all.slice(0, 70);
-  expect(defaultCloudWords.length).toBe(70);
-
   // Slider can adjust bar chart word count (e.g. 5, 15, 25)
   const barWordsAt5 = data.all.slice(0, 5);
   expect(barWordsAt5.length).toBe(5);
@@ -1903,30 +1897,24 @@ test("App.vue contains view toggle and renders WordBarChart in bar view", async 
   expect(appSrc).toContain("WordBarChart");
   expect(appSrc).toContain("setVizMode('cloud')");
   expect(appSrc).toContain("setVizMode('bar')");
-  expect(appSrc).toContain('vizMode === "bar"');
   expect(appSrc).toContain("barMaxWords");
   expect(appSrc).toContain("cloudMaxWords");
 });
 
-test("WordBarChart component imports @tanstack/charts and @tanstack/charts/vue", async () => {
-  const barChartSrc = await Bun.file("./src/components/WordBarChart.vue").text();
-  expect(barChartSrc).toContain("@tanstack/charts");
-  expect(barChartSrc).toContain("@tanstack/charts/vue");
-  expect(barChartSrc).toContain("defineChart");
-  expect(barChartSrc).toContain("barX");
-  expect(barChartSrc).toContain("scaleBand");
-  expect(barChartSrc).toContain("scaleLinear");
+test("niceTicks covers the max with 1/2/5 steps starting at 0", () => {
+  expect(niceTicks(10)).toEqual([0, 2, 4, 6, 8, 10]);
+  expect(niceTicks(7)).toEqual([0, 2, 4, 6, 8]);
+  expect(niceTicks(1)).toEqual([0, 0.2, 0.4, 0.6, 0.8, 1]);
+  expect(niceTicks(0.3)).toEqual([0, 0.1, 0.2, 0.3]);
+  expect(niceTicks(43)).toEqual([0, 10, 20, 30, 40, 50]);
+  expect(niceTicks(0)).toEqual([0, 1]);
 });
 
-test("WordBarChart handles bar and label clicks accurately without weird offsets", async () => {
-  const barChartSrc = await Bun.file("./src/components/WordBarChart.vue").text();
-  expect(barChartSrc).toContain("containerRef");
-  expect(barChartSrc).toContain("getWordFromTarget");
-  expect(barChartSrc).toContain("extractWordFromKey");
-  expect(barChartSrc).toContain("handleContainerClick");
-  expect(barChartSrc).toContain(":key=\"selectedWord ?? '__none'\"");
-  // Ensures TanStack Charts's nearest-y @select does not conflict with DOM container click
-  expect(barChartSrc).not.toContain('@select="handleSelect"');
+test("formatFrequency formats percentages", () => {
+  expect(formatFrequency(0)).toBe("0%");
+  expect(formatFrequency(0.05)).toBe("0.05%");
+  expect(formatFrequency(2)).toBe("2%");
+  expect(formatFrequency(2.34)).toBe("2.3%");
 });
 
 test("normalizeIgnoredWord lowercases, trims, and normalizes hyphens/whitespace", () => {
@@ -2026,7 +2014,6 @@ test("WordCloud and WordBarChart emit wordContextmenu event on right-click", asy
 
   const barSrc = await Bun.file("./src/components/WordBarChart.vue").text();
   expect(barSrc).toContain("wordContextmenu");
-  expect(barSrc).toContain("handleContainerContextMenu");
 });
 
 test("extractFlipAxisFromUrl extracts flipAxis boolean from query and hash parameters", () => {
@@ -2050,64 +2037,6 @@ test("App.vue contains flip axis toggle on bar chart tab and passes flip-axis to
   expect(appSrc).toContain(':flip-axis="flipBarAxis"');
 });
 
-test("WordBarChart component supports flipAxis and defaults x-axis label angle to 45 deg", async () => {
-  const barSrc = await Bun.file("./src/components/WordBarChart.vue").text();
-  expect(barSrc).toContain("flipAxis");
-  expect(barSrc).toContain("labelAngle");
-  expect(barSrc).toContain("45");
-  expect(barSrc).toContain("barY");
-  expect(barSrc).toContain("ruleY");
-  expect(barSrc).toContain("rotate: props.labelAngle ?? 45");
-  expect(barSrc).toContain("is-flipped");
-});
-
-test("WordBarChart logic produces rotated x-axis labels on flipAxis: true", () => {
-  const words = [
-    { text: "housing", value: 10 },
-    { text: "community", value: 6 },
-  ];
-
-  // Flipped chart definition (labels on X axis, angled 45 deg)
-  const flippedDef = defineChart({
-    marks: [ruleY([0]), barY(words, { x: "text", y: "value" })],
-    scales: {
-      x: {
-        scale: () => scaleBand().domain(words.map((w) => w.text)),
-        axis: {
-          tickLabels: { rotate: 45 },
-          ticks: { format: (val: string) => val.replace(/-/g, " ") },
-        },
-      },
-      y: {
-        scale: scaleLinear,
-        axis: { label: "Occurrences" },
-      },
-    },
-  });
-
-  const scene = createChartScene(flippedDef, { width: 500, height: 420 });
-  type SceneItem = {
-    kind?: string;
-    key?: string;
-    text?: string;
-    rotate?: number;
-    children?: SceneItem[];
-  };
-  const allLabels: SceneItem[] = [];
-  function collectLabels(nodes: readonly SceneItem[]) {
-    for (const node of nodes) {
-      if (node.kind === "label") allLabels.push(node);
-      if (node.children) collectLabels(node.children);
-    }
-  }
-  collectLabels(scene.nodes as unknown as readonly SceneItem[]);
-  const xLabels = allLabels.filter((l) => l.key?.startsWith("x-tick-label"));
-  expect(xLabels.length).toBe(2);
-  expect(xLabels[0].rotate).toBe(45);
-  expect(xLabels[0].text).toBe("housing");
-  expect(xLabels[1].rotate).toBe(45);
-  expect(xLabels[1].text).toBe("community");
-});
 
 test("extractFrequencyFromUrl extracts frequency boolean from query and hash parameters", () => {
   expect(extractFrequencyFromUrl("https://example.com/?freq=1")).toBe(true);
@@ -2133,62 +2062,3 @@ test("App.vue contains frequency toggle on bar chart tab and passes show-frequen
   expect(appSrc).toContain("barchart-metric-toggle");
 });
 
-test("WordBarChart component supports showFrequency and frequency props and formats percentages", async () => {
-  const barSrc = await Bun.file("./src/components/WordBarChart.vue").text();
-  expect(barSrc).toContain("showFrequency");
-  expect(barSrc).toContain("frequency");
-  expect(barSrc).toContain("totalWords");
-  expect(barSrc).toContain("isFrequency");
-  expect(barSrc).toContain("formatFrequency");
-  expect(barSrc).toContain("Frequency (%)");
-  expect(barSrc).toContain("Occurrences");
-});
-
-test("WordBarChart logic produces percentage values and Frequency axis label on showFrequency: true", () => {
-  const words = [
-    { text: "housing", value: 10 },
-    { text: "community", value: 10 },
-  ];
-  const total = 100;
-  const rows = words.map((w) => ({
-    text: w.text,
-    value: w.value,
-    frequency: (w.value / total) * 100,
-  }));
-
-  const freqChartDef = defineChart({
-    marks: [
-      barY(rows, { x: "text", y: "frequency" }),
-    ],
-    scales: {
-      x: {
-        scale: () => scaleBand().domain(rows.map((r) => r.text)),
-      },
-      y: {
-        scale: scaleLinear,
-        axis: {
-          label: { text: "Frequency (%)" },
-          ticks: { format: (val: number) => `${val}%` },
-        },
-      },
-    },
-  });
-
-  const scene = createChartScene(freqChartDef, { width: 500, height: 420 });
-  type SceneItem = {
-    kind?: string;
-    key?: string;
-    text?: string;
-    children?: SceneItem[];
-  };
-  const allLabels: SceneItem[] = [];
-  function collectLabels(nodes: readonly SceneItem[]) {
-    for (const node of nodes) {
-      if (node.kind === "label") allLabels.push(node);
-      if (node.children) collectLabels(node.children);
-    }
-  }
-  collectLabels(scene.nodes as unknown as readonly SceneItem[]);
-  const yLabel = allLabels.find((l) => l.key === "y-label");
-  expect(yLabel?.text).toBe("Frequency (%)");
-});

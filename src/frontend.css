@@ -522,6 +522,27 @@ body {
   margin-bottom: 0.6rem;
 }
 
+.cloud-count {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--accent-dark);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.cloud-count input {
+  flex: 1;
+  accent-color: var(--accent-color);
+  cursor: pointer;
+}
+
+.cloud-count strong {
+  min-width: 3ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .stage-view-actions {
   display: flex;
   align-items: center;
@@ -669,8 +690,8 @@ body {
 .cloud-word {
   cursor: pointer;
   transition:
-    transform 0.6s ease-in-out,
-    font-size 0.6s ease-in-out,
+    transform 0.2s ease-out,
+    font-size 0.2s ease-out,
     opacity 0.35s ease-out,
     fill 0.4s ease,
     filter 0.4s ease;
@@ -2889,6 +2910,18 @@ button.url-status-icon.url-status-error:active {
 
   .wordcloud-stage {
     height: 350px;
+  }
+
+  .cloud-count,
+  .stage-view-toggle {
+    width: 100%;
+  }
+
+  .stage-view-btn {
+    flex: 1;
+    justify-content: center;
+    padding-inline: 0.25rem;
+    white-space: nowrap;
   }
 
   .controls-options-row {
